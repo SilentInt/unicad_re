@@ -95,9 +95,11 @@ def estimate_alpha(feature: Tensor, cluster_center: Tensor, std: float = 3) -> T
     then computes alpha = exp(mean(log d) - std * std(log d)).
     """
     dists = torch.pairwise_distance(
-        feature.unsqueeze(1), cluster_center.unsqueeze(0), p=2,
+        feature.unsqueeze(1),
+        cluster_center.unsqueeze(0),
+        p=2,
     )
     log_dists = torch.log(dists)
-    mean = torch.mean(log_dists, dim=0)
-    stdv = torch.std(log_dists, dim=0)
-    return torch.exp(mean - stdv * std).detach()
+    m = torch.mean(log_dists, dim=0)
+    s = torch.std(log_dists, dim=0)
+    return torch.exp(m - s * std).detach()

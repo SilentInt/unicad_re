@@ -4,15 +4,14 @@ from __future__ import annotations
 
 import numpy as np
 import torch
-import pytest
 
 from unicad_re import Galaxy, GalaxyConfig
 from unicad_re.gof import GOFScorer
 
-
 # ---------------------------------------------------------------------------
 # Integration tests
 # ---------------------------------------------------------------------------
+
 
 def test_galaxy_fit_predict():
     """Full pipeline on random data — must run without error."""
@@ -68,8 +67,12 @@ def test_anomalies_score_higher():
 def test_reproducibility():
     """Same seed produces same results."""
     cfg = GalaxyConfig(
-        n_clusters=2, pretrain_epochs=3, em_iters=1, finetune_steps=2,
-        seed=123, device="cpu",
+        n_clusters=2,
+        pretrain_epochs=3,
+        em_iters=1,
+        finetune_steps=2,
+        seed=123,
+        device="cpu",
     )
     rng = np.random.default_rng(99)
     X = rng.standard_normal((200, 6))
@@ -87,6 +90,7 @@ def test_config_device_auto():
 # ---------------------------------------------------------------------------
 # GOF formula verification
 # ---------------------------------------------------------------------------
+
 
 def test_gof_scalar_score_manual():
     """Manually verify scalar GOF score with known values."""
@@ -114,7 +118,7 @@ def test_gof_scalar_score_manual():
 
 
 def test_gof_vector_score_manual():
-    """Manually verify vector GOF score: point between two clusters has low force."""
+    """Manually verify vector GOF score: point between two clusters."""
     scorer = GOFScorer(device="cpu")
 
     # Two clusters along x-axis, point exactly in between
@@ -125,18 +129,13 @@ def test_gof_vector_score_manual():
 
     score = scorer.get_score(feat, means, covars, weights, score_type="vector")
 
-    # Forces are equal magnitude but opposite direction => resultant ~ 0 => score very large
-    # maha to each centre = 1.0
-    # force per cluster = 0.5 / (pi * 1 * 2) = 0.25/pi
-    # unit_vec to left: [-1, 0], to right: [1, 0]
-    # force_vec = 0.25/pi * [-1,0] + 0.25/pi * [1,0] = [0, 0]
-    # score = 1/0 -> inf, but with numerical precision it should be very large
-    assert score[0] > 1e6  # Very large (near-inf)
+    # Forces equal magnitude but opposite direction => resultant ~ 0
+    # => score very large (near-inf)
+    assert score[0] > 1e6
 
 
 def test_scalar_vs_vector_boundary():
-    """Scalar mode should give moderate scores for boundary points;
-    vector mode should give much higher scores (forces cancel)."""
+    """Vector mode gives much higher scores when forces cancel."""
     scorer = GOFScorer(device="cpu")
 
     feat = torch.tensor([[0.0, 0.0]], dtype=torch.float32)
@@ -154,7 +153,10 @@ def test_scalar_vs_vector_boundary():
 def test_predict_score_alias():
     """predict_score should be an alias for predict."""
     cfg = GalaxyConfig(
-        n_clusters=2, pretrain_epochs=3, em_iters=1, finetune_steps=2,
+        n_clusters=2,
+        pretrain_epochs=3,
+        em_iters=1,
+        finetune_steps=2,
         device="cpu",
     )
     rng = np.random.default_rng(7)
@@ -169,7 +171,10 @@ def test_predict_score_alias():
 def test_fit_without_pretrain():
     """Model should work even with pretrain=False."""
     cfg = GalaxyConfig(
-        n_clusters=2, pretrain=False, em_iters=1, finetune_steps=3,
+        n_clusters=2,
+        pretrain=False,
+        em_iters=1,
+        finetune_steps=3,
         device="cpu",
     )
     rng = np.random.default_rng(5)
@@ -184,8 +189,12 @@ def test_fit_without_pretrain():
 def test_preprocess_row_norm():
     """Row-norm preprocessing should work."""
     cfg = GalaxyConfig(
-        n_clusters=2, pretrain_epochs=3, em_iters=1, finetune_steps=2,
-        preprocess="row-norm", device="cpu",
+        n_clusters=2,
+        pretrain_epochs=3,
+        em_iters=1,
+        finetune_steps=2,
+        preprocess="row-norm",
+        device="cpu",
     )
     rng = np.random.default_rng(3)
     X = rng.standard_normal((200, 6))
@@ -197,8 +206,12 @@ def test_preprocess_row_norm():
 def test_preprocess_none():
     """No preprocessing should work."""
     cfg = GalaxyConfig(
-        n_clusters=2, pretrain_epochs=3, em_iters=1, finetune_steps=2,
-        preprocess="none", device="cpu",
+        n_clusters=2,
+        pretrain_epochs=3,
+        em_iters=1,
+        finetune_steps=2,
+        preprocess="none",
+        device="cpu",
     )
     rng = np.random.default_rng(3)
     X = rng.standard_normal((200, 6))

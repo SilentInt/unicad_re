@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+from numpy.typing import NDArray
 from sklearn.preprocessing import StandardScaler as _SklearnScaler
 
 
@@ -12,15 +13,15 @@ class StandardScaler:
     def __init__(self) -> None:
         self._inner = _SklearnScaler()
 
-    def fit(self, X: np.ndarray) -> StandardScaler:
+    def fit(self, X: NDArray[np.floating]) -> StandardScaler:
         self._inner.fit(X)
         return self
 
-    def transform(self, X: np.ndarray) -> np.ndarray:
-        return self._inner.transform(X)
+    def transform(self, X: NDArray[np.floating]) -> NDArray[np.floating]:
+        return np.asarray(self._inner.transform(X), dtype=np.float64)
 
-    def fit_transform(self, X: np.ndarray) -> np.ndarray:
-        return self._inner.fit_transform(X)
+    def fit_transform(self, X: NDArray[np.floating]) -> NDArray[np.floating]:
+        return np.asarray(self._inner.fit_transform(X), dtype=np.float64)
 
 
 class RowScaler:
@@ -34,19 +35,22 @@ class RowScaler:
     def __init__(self, order: int = 2) -> None:
         self.order = order
 
-    def fit(self, X: np.ndarray) -> RowScaler:
+    def fit(self, X: NDArray[np.floating]) -> RowScaler:
         self.row_sums = np.linalg.norm(X, ord=self.order, axis=1)
         return self
 
-    def transform(self, X: np.ndarray) -> np.ndarray:
-        return X / self.row_sums[:, np.newaxis]
+    def transform(self, X: NDArray[np.floating]) -> NDArray[np.floating]:
+        result: NDArray[np.floating] = X / self.row_sums[:, np.newaxis]
+        return result
 
-    def fit_transform(self, X: np.ndarray) -> np.ndarray:
+    def fit_transform(self, X: NDArray[np.floating]) -> NDArray[np.floating]:
         self.fit(X)
         return self.transform(X)
 
 
-def make_preprocessor(kind: str):
+def make_preprocessor(
+    kind: str,
+) -> StandardScaler | RowScaler | None:
     """Factory: returns a scaler object with fit/transform/fit_transform."""
     if kind == "z-score":
         return StandardScaler()

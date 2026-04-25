@@ -57,7 +57,8 @@ class Galaxy:
         X_tensor = torch.as_tensor(X_train, dtype=torch.float32)
         if self.cfg.pretrain:
             self.ae = pretrain_autoencoder(
-                self.ae, X_tensor,
+                self.ae,
+                X_tensor,
                 epochs=self.cfg.pretrain_epochs,
                 lr=self.cfg.pretrain_lr,
                 batch_size=self.cfg.pretrain_batch_size,
@@ -82,6 +83,8 @@ class Galaxy:
         """
         if self.em is None:
             raise RuntimeError("Galaxy must be fit before predict")
+        if self.ae is None:
+            raise RuntimeError("Galaxy must be fit before predict")
 
         dev = self.cfg.torch_device
 
@@ -97,8 +100,14 @@ class Galaxy:
             Z = self.ae.encoder(X_tensor)
 
         # Stage 4: GOF scoring
+        assert self.em.means is not None
+        assert self.em.covars is not None
+        assert self.em.weights is not None
         return self.scorer.get_score(
-            Z, self.em.means, self.em.covars, self.em.weights,
+            Z,
+            self.em.means,
+            self.em.covars,
+            self.em.weights,
             score_type=self.cfg.score_type,
         )
 

@@ -20,6 +20,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import Tensor
+from torch.optim import Adam
 
 from unicad_re.config import GalaxyConfig
 from unicad_re.gof import GOFScorer
@@ -66,7 +67,7 @@ class GalaxyEM:
 
     def fit(self, X: Tensor) -> GalaxyEM:
         if isinstance(X, np.ndarray):
-            X = torch.from_numpy(X).to(torch.float32).to(self.device)
+            X = torch.from_numpy(X).to(self.device)
         elif X.device != self.device:
             X = X.to(self.device)
 
@@ -93,9 +94,13 @@ class GalaxyEM:
         previous round), because the encoder has changed and previously
         excluded points may no longer be outliers.
         """
+        assert self.means is not None, "Prototypes not initialised"
         Z = self.rep_model.encoder(X)
         score = self.scorer.get_score(
-            Z, self.means, self.covars, self.weights,
+            Z,
+            self.means,
+            self.covars,
+            self.weights,
             score_type=self.score_type,
         )
         threshold = np.percentile(score, 100 * (1 - self.l))
@@ -110,7 +115,12 @@ class GalaxyEM:
         Gravity loss follows the original paper formula:
             force = w / (pi * sqrt(det Sigma) * (1 + maha^2))
         """
-        optimizer = torch.optim.Adam(self.rep_model.parameters(), lr=self.cfg.finetune_lr)
+        assert self.means is not None, "Prototypes not initialised"
+        assert self.covars is not None, "Prototypes not initialised"
+        assert self.weights is not None, "Prototypes not initialised"
+        assert self.det_covars is not None, "Prototypes not initialised"
+
+        optimizer = Adam(self.rep_model.parameters(), lr=self.cfg.finetune_lr)
 
         for _ in range(self.cfg.finetune_steps):
             self.rep_model.train()
@@ -124,10 +134,12 @@ class GalaxyEM:
 
             # Part 2: Gravity loss (original paper formula)
             # det_covars is cached from SMM (float64) to avoid underflow
-            maha = self._mahalanobis_distance_mix_diag(embed, self.means, self.covars)  # (n, k)
-            braces = 1.0 + maha                                       # (n, k)
-            denom = torch.pi * torch.sqrt(self.det_covars) * braces   # (n, k)
-            forces = self.weights / denom                              # (n, k)
+            maha = self._mahalanobis_distance_mix_diag(
+                embed, self.means, self.covars
+            )  # (n, k)
+            braces = 1.0 + maha  # (n, k)
+            denom = torch.pi * torch.sqrt(self.det_covars) * braces  # (n, k)
+            forces = self.weights / denom  # (n, k)
 
             if self.gravity_version == "scalar":
                 # Scalar: -sum_i log(sum_c force_ic)
@@ -137,8 +149,9 @@ class GalaxyEM:
                 # Vector: -sum_i log(||sum_c vec_f_ic||)
                 unit_vec = F.normalize(
                     self.means.unsqueeze(0) - embed.unsqueeze(1),
-                    p=2, dim=-1,
-                )                                                      # (n, k, d)
+                    p=2,
+                    dim=-1,
+                )  # (n, k, d)
                 force_vec = (forces.unsqueeze(2) * unit_vec).sum(dim=1)  # (n, d)
                 vector_loss = -torch.norm(force_vec, dim=-1).log().sum()
                 loss = loss + vector_loss
@@ -166,12 +179,16 @@ class GalaxyEM:
         weights_np = self.smm.weights_
         covars_np = self.smm.covars_
 
-        if np.isnan(means_np).any() or np.isnan(weights_np).any() or np.isnan(covars_np).any():
+        if (
+            np.isnan(means_np).any()
+            or np.isnan(weights_np).any()
+            or np.isnan(covars_np).any()
+        ):
             return
 
-        self.means = torch.from_numpy(means_np).to(torch.float32).to(self.device)
-        self.weights = torch.from_numpy(weights_np).to(torch.float32).to(self.device)
-        self.covars = torch.from_numpy(covars_np).to(torch.float32).to(self.device)
+        self.means = torch.from_numpy(means_np).to(self.device)
+        self.weights = torch.from_numpy(weights_np).to(self.device)
+        self.covars = torch.from_numpy(covars_np).to(self.device)
 
         # Cache det_covars in float64 (from original SMM output) to prevent
         # underflow when latent_dim is large (product of 128 small values)
@@ -179,12 +196,14 @@ class GalaxyEM:
         self.det_covars = torch.from_numpy(det_covars_np).to(self.device)
 
     @staticmethod
-    def _mahalanobis_distance_mix_diag(X: Tensor, means: Tensor, covars: Tensor) -> Tensor:
+    def _mahalanobis_distance_mix_diag(
+        X: Tensor, means: Tensor, covars: Tensor
+    ) -> Tensor:
         """Diagonal Mahalanobis distance squared: (n, k).
 
         d^2(x_i, mu_c) = sum_j (x_ij - mu_cj)^2 / sigma_cj^2
         """
-        centred_X = X.unsqueeze(1) - means.unsqueeze(0)              # (n, k, d)
-        inv_cov = 1.0 / covars                                       # (k, d)
+        centred_X = X.unsqueeze(1) - means.unsqueeze(0)  # (n, k, d)
+        inv_cov = 1.0 / covars  # (k, d)
         result = (centred_X * inv_cov.unsqueeze(0) * centred_X).sum(dim=-1)  # (n, k)
         return result

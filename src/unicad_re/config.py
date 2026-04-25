@@ -23,7 +23,7 @@ class GalaxyConfig:
 
     # Clustering
     n_clusters: int = 10
-    outlier_ratio: float = 0.01           # top-l% excluded per EM round
+    outlier_ratio: float = 0.01  # top-l% excluded per EM round
 
     # Autoencoder architecture
     latent_dim: int = 128
@@ -39,10 +39,12 @@ class GalaxyConfig:
 
     # EM fine-tuning
     em_iters: int = 3
-    finetune_steps: int = 100             # gradient steps per EM round
+    finetune_steps: int = 100  # gradient steps per EM round
     finetune_lr: float = 3e-4
-    recon_term: bool = True               # include MSE reconstruction loss
-    gravity_version: Literal["scalar", "vector"] = "scalar"  # gravity loss version in EM
+    recon_term: bool = True  # include MSE reconstruction loss
+    gravity_version: Literal["scalar", "vector"] = (
+        "scalar"  # gravity loss version in EM
+    )
 
     # Scoring
     score_type: Literal["scalar", "vector"] = "vector"
@@ -55,11 +57,11 @@ class GalaxyConfig:
     smm_tol: float = 1e-3
 
     # Ablation
-    abla_clust: str | None = None         # override clustering method
+    abla_clust: str | None = None  # override clustering method
 
     # Reproducibility & hardware
     seed: int = 42
-    device: str = "auto"                  # "auto" | "cpu" | "cuda"
+    device: str = "auto"  # "auto" | "cpu" | "cuda"
 
     # ---------- derived (set in __post_init__) ----------
     torch_device: torch.device = field(init=False, repr=False)

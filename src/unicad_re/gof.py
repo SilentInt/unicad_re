@@ -18,7 +18,9 @@ import torch.nn.functional as F
 from torch import Tensor
 
 
-def get_dcfod_score(feat: Tensor | np.ndarray, means: Tensor, device: str = "cpu") -> np.ndarray:
+def get_dcfod_score(
+    feat: Tensor | np.ndarray, means: Tensor, device: str = "cpu"
+) -> np.ndarray:
     """DCFOD scoring: normalised distance to nearest cluster centre."""
     feat = torch.as_tensor(feat, dtype=torch.float32).to(device)
     xe = feat.unsqueeze(1) - means
@@ -76,25 +78,30 @@ class GOFScorer:
 
         if weights is None:
             _, indices = torch.min(maha, dim=1)
-            weights = F.one_hot(indices.long(), num_classes=means.shape[0]).float().sum(dim=0) / feat.shape[0]
-        weights = torch.as_tensor(weights, dtype=torch.float32).reshape(1, -1).to(self.device)
+            weights = (
+                F.one_hot(indices.long(), num_classes=means.shape[0]).float().sum(dim=0)
+                / feat.shape[0]
+            )
+        weights = (
+            torch.as_tensor(weights, dtype=torch.float32).reshape(1, -1).to(self.device)
+        )
 
         # Gravitational force computation (original paper formula):
         #   force = w / (pi * sqrt(det(Sigma)) * (1 + maha^2))
         # Compute det_covars in float64 to avoid underflow when latent_dim
         # is large (product of 128 small values underflows in float32)
         covars_np = covars.cpu().numpy().astype(np.float64)
-        det_covars = torch.from_numpy(
-            np.prod(covars_np, axis=1)
-        ).to(self.device)                                              # (k,)
-        braces = 1.0 + maha                                          # (n, k)
-        denom = torch.pi * torch.sqrt(det_covars) * braces           # (n, k)
-        forces = weights / denom                                      # (n, k)
+        det_covars = torch.from_numpy(np.prod(covars_np, axis=1)).to(
+            self.device
+        )  # (k,)
+        braces = 1.0 + maha  # (n, k)
+        denom = torch.pi * torch.sqrt(det_covars) * braces  # (n, k)
+        forces = weights / denom  # (n, k)
 
         # Direction vectors (from data point toward cluster centre)
-        delta = means.unsqueeze(0) - feat.unsqueeze(1)               # (n, k, d)
-        unit_vec = F.normalize(delta, p=2, dim=-1)                   # (n, k, d)
-        vec_forces = forces.unsqueeze(2) * unit_vec                  # (n, k, d)
+        delta = means.unsqueeze(0) - feat.unsqueeze(1)  # (n, k, d)
+        unit_vec = F.normalize(delta, p=2, dim=-1)  # (n, k, d)
+        vec_forces = forces.unsqueeze(2) * unit_vec  # (n, k, d)
 
         if score_type == "scalar":
             # score = 1 / (sum of force magnitudes)
@@ -108,12 +115,14 @@ class GOFScorer:
         return score.cpu().detach().numpy()
 
     @staticmethod
-    def _mahalanobis_distance_mix_diag(X: Tensor, means: Tensor, covars: Tensor) -> Tensor:
+    def _mahalanobis_distance_mix_diag(
+        X: Tensor, means: Tensor, covars: Tensor
+    ) -> Tensor:
         """Diagonal Mahalanobis distance squared: (n, k).
 
         d^2(x_i, mu_c) = sum_j (x_ij - mu_cj)^2 / sigma_cj^2
         """
-        centred_X = X.unsqueeze(1) - means.unsqueeze(0)              # (n, k, d)
-        inv_cov = 1.0 / covars                                       # (k, d)
+        centred_X = X.unsqueeze(1) - means.unsqueeze(0)  # (n, k, d)
+        inv_cov = 1.0 / covars  # (k, d)
         result = (centred_X * inv_cov.unsqueeze(0) * centred_X).sum(dim=-1)  # (n, k)
         return result
