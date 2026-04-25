@@ -218,3 +218,28 @@ def test_preprocess_none():
     model = Galaxy(cfg).fit(X)
     scores = model.predict(X)
     assert scores.shape == (200,)
+
+
+def test_adbench_adapter():
+    """GalaxyADBench should match the ADBench interface."""
+    from unicad_re.adapter import GalaxyADBench
+
+    clf = GalaxyADBench(
+        seed=42,
+        n_clusters=2,
+        pretrain_epochs=3,
+        em_iters=1,
+        finetune_steps=2,
+        device="cpu",
+    )
+    rng = np.random.default_rng(7)
+    X = rng.standard_normal((200, 6))
+    y = np.zeros(200)
+
+    clf.fit(X, y)
+    scores = clf.predict_score(X)
+    assert scores.shape == (200,)
+    assert np.all(np.isfinite(scores))
+
+    # model_name attribute
+    assert clf.model_name == "Galaxy"

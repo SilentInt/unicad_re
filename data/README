@@ -1,0 +1,14 @@
+# ADBench Classical datasets go here.
+#
+# Download from:
+#   https://github.com/Minqi824/ADBench/tree/main/adbench/datasets/Classical
+#
+# Or symlink from the original UniCAD project:
+#   ln -s /path/to/UniCAD/data/Classical ./Classical
+#
+# Expected layout:
+#   data/Classical/*.npz
+#
+# Each .npz file should contain:
+#   X : ndarray of shape (n_samples, n_features)
+#   y : ndarray of shape (n_samples,), 0 = normal, 1 = anomaly

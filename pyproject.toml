@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "pytest-cov", "ruff>=0.8", "pyright>=1.1", "mypy>=1.10"]
+dev = ["pytest>=8.0", "pytest-cov", "ruff>=0.8", "pyright>=1.1", "mypy>=1.10", "pandas>=2.0", "tqdm>=4.60"]
 
 [build-system]
 requires = ["hatchling"]
