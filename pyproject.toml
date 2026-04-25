@@ -1,0 +1,25 @@
+[project]
+name = "unicad-re"
+version = "0.1.0"
+description = "Galaxy: gravitational clustering-based anomaly detection"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "scikit-learn>=1.2",
+    "torch>=2.0",
+    "smm>=0.1.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-cov"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/unicad_re"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
