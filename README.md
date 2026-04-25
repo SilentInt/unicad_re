@@ -19,9 +19,10 @@ UniCAD_re/
 ├── tests/
 │   └── test_galaxy.py       # 12 项单元/集成测试
 ├── scripts/
-│   ├── run_benchmark.py     # ADBench 批量实验脚本
+│   ├── run_benchmark.py     # 批量实验脚本（支持 npz/csv，灵活数据源配置）
+│   ├── download_data.py     # ADBench 数据集下载脚本
 │   └── acceptance_test.sh   # 验收测试（7 类 42 项检查）
-├── data/                    # 数据集目录（需手动下载）
+├── data/                    # 数据集目录（见下方「数据集」章节）
 └── pyproject.toml           # 项目配置 + ruff/pyright/mypy/pytest 集成
 ```
 
@@ -85,6 +86,50 @@ uv sync --extra dev
 **运行时依赖**：numpy, scipy, scikit-learn, torch, smm
 
 **开发依赖**：pytest, pytest-cov, ruff, pyright, mypy, pandas, tqdm
+
+## 数据集
+
+### 下载
+
+```bash
+# Classical 表格数据集（默认，47 个）
+uv run python scripts/download_data.py --output data
+
+# 指定类别
+uv run python scripts/download_data.py --output data \
+    --categories Classical CV_by_ResNet18
+
+# 全部类别
+uv run python scripts/download_data.py --output data --all
+
+# 指定单个数据集
+uv run python scripts/download_data.py --output data \
+    --datasets 2_annthyroid 38_thyroid 14_glass
+```
+
+### 目录结构
+
+```
+data/
+├── Classical/          # 47 个表格异常检测数据集
+├── CV_by_ResNet18/     # 61 个计算机视觉数据集（ResNet18 特征）
+└── NLP_by_BERT/        # 13 个 NLP 数据集（BERT 特征）
+```
+
+### 支持的格式
+
+| 格式 | 说明 |
+|------|------|
+| `.npz` | ADBench 标准格式，含 `X`（特征矩阵）和 `y`（0/1 标签） |
+| `.csv` | 自定义数据，`y` 列为标签（0=正常/1=异常），其余列为特征；无 `y` 列时跳过指标评估 |
+
+CSV 示例：
+```csv
+y,feat_0,feat_1,feat_2
+0,1.2,-0.3,0.8
+1,5.1,3.2,-1.0
+0,0.9,0.1,-0.2
+```
 
 ## 快速开始
 
@@ -190,13 +235,32 @@ model = Galaxy(cfg)
 "
 ```
 
-### ADBench 基准实验
+### 基准实验
+
+`run_benchmark.py` 支持灵活的数据源配置：
 
 ```bash
-# 1. 下载数据集到 data/Classical/
-#    https://github.com/Minqi824/ADBench/tree/main/adbench/datasets/Classical
+# --- 数据源选择 ---
 
-# 2. 在 CPU 上运行（默认参数，适合调试）
+# 全部 Classical 数据集
+uv run python scripts/run_benchmark.py --data-dir data
+
+# 指定子目录（CV / NLP 数据集）
+uv run python scripts/run_benchmark.py --data-dir data --subdir CV_by_ResNet18
+
+# 指定数据集名称（逗号分隔，在 data-dir/subdir/ 下查找）
+uv run python scripts/run_benchmark.py --data-dir data \
+    --datasets 2_annthyroid,38_thyroid
+
+# 指定完整文件路径
+uv run python scripts/run_benchmark.py \
+    --datasets data/Classical/2_annthyroid.npz,data/Classical/38_thyroid.npz
+
+# CSV 文件（需 --format csv，'y' 列为标签）
+uv run python scripts/run_benchmark.py \
+    --datasets my_data.csv --format csv
+
+# --- CPU 调试（少量训练步） ---
 uv run python scripts/run_benchmark.py \
     --data-dir data \
     --device cpu \
@@ -205,13 +269,13 @@ uv run python scripts/run_benchmark.py \
     --finetune-steps 5 \
     --output results/galaxy_cpu_debug.csv
 
-# 3. 在 GPU 上运行（完整超参数，适合正式实验）
+# --- GPU 正式实验（完整超参数） ---
 uv run python scripts/run_benchmark.py \
     --data-dir data \
     --device cuda \
     --output results/galaxy_gpu_full.csv
 
-# 4. 自定义参数
+# --- 自定义参数 ---
 uv run python scripts/run_benchmark.py \
     --data-dir data \
     --device cuda \
@@ -222,6 +286,25 @@ uv run python scripts/run_benchmark.py \
 ```
 
 输出 CSV 包含列：`dataset, model, aucroc, aucpr, time_fit, time_infer, n_train, n_test, n_features, anomaly_ratio`
+
+**CLI 参数一览**：
+
+| 参数 | 默认值 | 说明 |
+|------|--------|------|
+| `--data-dir` | `data` | 数据根目录 |
+| `--subdir` | `Classical` | 子目录名（Classical / CV_by_ResNet18 / NLP_by_BERT） |
+| `--datasets` | — | 指定数据集名称或路径（逗号分隔），覆盖目录扫描 |
+| `--format` | `npz` | 数据格式（npz / csv） |
+| `--output` | `results/galaxy_results.csv` | 输出 CSV 路径 |
+| `--seed` | `42` | 随机种子 |
+| `--max-workers` | `1` | 并行工作进程数 |
+| `--device` | `auto` | 计算设备（auto / cpu / cuda） |
+| `--n-clusters` | `10` | 聚类数 |
+| `--em-iters` | `3` | EM 迭代轮数 |
+| `--score-type` | `vector` | 评分模式（scalar / vector） |
+| `--preprocess` | `z-score` | 预处理方式（z-score / row-norm / none） |
+| `--pretrain-epochs` | `200` | 预训练轮数 |
+| `--finetune-steps` | `100` | 每轮微调步数 |
 
 ## 默认超参数
 
@@ -277,3 +360,5 @@ bash scripts/acceptance_test.sh
 | 代码质量 | 无 linter | ruff lint + format |
 | 测试 | 无 | 12 项 pytest + 42 项验收 |
 | ADBench 集成 | 依赖 adbench 包 | 独立实现（无需 keras） |
+| 数据源 | 仅 ADBench .npz | .npz + .csv，可配置子目录/指定数据集 |
+| 数据下载 | 手动 | `download_data.py` 一键下载 |
