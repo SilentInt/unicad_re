@@ -99,15 +99,13 @@ class Galaxy:
         with torch.no_grad():
             Z = self.ae.encoder(X_tensor)
 
-        # Stage 4: GOF scoring
+        # Stage 4: GOF scoring (pass only means — covars/weights default to
+        # ones/proportional, matching the original implementation. Passing SMM
+        # diag-covars causes det_covars underflow in 128-dim latent space.)
         assert self.em.means is not None
-        assert self.em.covars is not None
-        assert self.em.weights is not None
         return self.scorer.get_score(
             Z,
             self.em.means,
-            self.em.covars,
-            self.em.weights,
             score_type=self.cfg.score_type,
         )
 
