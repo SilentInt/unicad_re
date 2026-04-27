@@ -26,7 +26,8 @@ import sys
 import urllib.error
 import urllib.request
 
-BASE_URL = "https://github.com/Minqi824/ADBench/raw/main/adbench/datasets"
+# BASE_URL = "https://github.com/Minqi824/ADBench/raw/main/adbench/datasets"
+BASE_URL = "https://raw.githubusercontent.com/Minqi824/ADBench/refs/heads/main/adbench/datasets"
 
 # Embedded dataset file list (from ADBench repo, avoids extra HTTP call)
 DATASET_INDEX: dict[str, list[str]] = {
